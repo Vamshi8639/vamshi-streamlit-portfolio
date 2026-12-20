@@ -151,7 +151,7 @@ def all_stories() -> list[dict]:
 
 
 def public_stories() -> list[dict]:
-    return [s for s in all_stories() if s.get("status") == "Published"]
+    return [s for s in all_stories() if str(s.get("status", "")).strip().lower() == "published"]
 
 
 def is_reflection(story: dict) -> bool:
@@ -199,28 +199,27 @@ def view_story(story: dict) -> None:
 
 
 def story_card(story: dict, idx: int, prefix: str = "stories") -> None:
-    """Clicking the poster, title or CTA opens the full story."""
+    """Accessible poster + native Streamlit button for reliable story navigation."""
     story_id = str(story.get("id", ""))
     if not re.fullmatch(r"[A-Za-z0-9_-]{3,90}", story_id):
         return
-    href = f"/stories?read={quote(story_id, safe='')}"
-    title = safe(story.get("title", "Untitled"))
-    category = safe(story.get("category", "Story"))
-    published_date = safe(str(story.get("published_at", ""))[:10])
-    excerpt = safe(str(story.get("summary", ""))[:210])
     photo = cover_bytes(story)
     if photo:
-        cover_html = f'<img class="story-cover" src="data:image/jpeg;base64,{base64.b64encode(photo).decode("ascii")}" alt="Cover artwork for {title}">'
+        st.image(photo, use_container_width=True)
     else:
-        cover_html = f'<div class="story-cover-fallback"><span>VAMSHI KRISHNA / STORIES</span><div class="cover-symbol">✦</div><div class="cover-title">{title}</div></div>'
+        card("ORIGINAL WRITING", story.get("title", "Untitled"), "Poster coming soon", large=False)
     st.markdown(
-        f'<a class="story-tile-link" href="{href}" target="_self" aria-label="Read full story: {title}">'
-        f'{cover_html}'
-        f'<div class="story-info"><div class="micro">{category} · {published_date}</div>'
-        f'<h3>{title}</h3><p>{excerpt}</p><span class="story-read-cta">Read full story →</span></div>'
-        f'</a>',
+        f'<div class="story-info"><div class="micro">{safe(story.get("category", "Story"))}'
+        f' · {safe(str(story.get("published_at", ""))[:10])}</div>'
+        f'<h3>{safe(story.get("title", "Untitled"))}</h3>'
+        f'<p>{safe(str(story.get("summary", ""))[:210])}</p></div>',
         unsafe_allow_html=True,
     )
+    if st.button("📖 Read full story →", key=f"{prefix}_read_{story_id}", use_container_width=True):
+        st.session_state["reader_id"] = story_id
+        st.query_params["read"] = story_id
+        st.switch_page(STORIES_PAGE)
+
 
 
 def home() -> None:
@@ -358,7 +357,14 @@ def stories() -> None:
                     with cols[j]: story_card(s, start+j)
         else: st.info("No published stories match this search yet.")
     else:
-        st.markdown('<div class="banner"><strong>Original manuscripts are coming here.</strong><p>When I publish a new story from Writer’s Studio, you’ll be able to open and read it on this page.</p></div>', unsafe_allow_html=True)
+        st.markdown('<div class="banner"><strong>No published stories are available from this website’s current storage.</strong><p>Open Writer’s Studio to check whether your story is Published and whether cloud storage is connected.</p></div>', unsafe_allow_html=True)
+        try:
+            if storage().mode == "local":
+                st.warning("Your website is using temporary Local storage mode. On Streamlit Cloud, stories saved here can disappear after restarts. Set up github_repo and github_token in Streamlit Secrets to enable permanent storage. If you already have a backup, restore it from Writer’s Studio after connecting.")
+            else:
+                st.info("Cloud storage is configured. In Writer’s Studio → Manage & delete, confirm your story exists and is set to Published. Then refresh Stories.")
+        except StorageError as exc:
+            st.error(f"Story storage configuration needs attention: {exc}")
     st.markdown('<div class="spacer"></div>', unsafe_allow_html=True)
     heading("THE IDEA NOTEBOOK", "Story concepts in development")
     for start in range(0, len(CONCEPTS), 2):
