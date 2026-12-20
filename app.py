@@ -434,6 +434,28 @@ def contact() -> None:
         st.caption("For privacy, my public portfolio does not display my phone number. Resumes can be shared directly when requested.")
 
 
+def project_manager() -> None:
+    heading("PRIVATE AREA / PROJECT MANAGER", "Manage my projects", "Add project screenshots, descriptions, tools and links. Publish only when your project is ready.")
+    password = secret("admin_password")
+    if not password or password == "REPLACE_WITH_A_LONG_PRIVATE_PASSWORD":
+        st.error("Admin access is disabled. Set admin_password in Streamlit Cloud → App settings → Secrets.")
+        return
+    if not st.session_state.get("owner_authenticated", False):
+        with st.form("project_manager_login"):
+            entered_password = st.text_input("Private admin password", type="password")
+            login = st.form_submit_button("Unlock Project Manager", type="primary")
+        if login:
+            if hmac.compare_digest(entered_password, password):
+                st.session_state["owner_authenticated"] = True
+                st.rerun()
+            else:
+                st.error("Incorrect password.")
+        return
+    if st.button("← Back to Writer's Studio", key="back_to_studio_projects"):
+        st.switch_page(STUDIO_PAGE)
+    manage_projects(all_projects.clear)
+
+
 def studio() -> None:
     heading("PRIVATE AREA / WRITER'S STUDIO", "Your creative dashboard", "Only the site owner can sign in to create, upload and manage original work. Visitors can read only your published posts.")
     password = secret("admin_password")
@@ -465,6 +487,9 @@ def studio() -> None:
         if st.button("Sign out", use_container_width=True):
             st.session_state.pop("owner_authenticated", None)
             st.rerun()
+    if st.button("🧰 Open Project Manager — Add or edit projects", key="go_to_project_manager", type="primary", use_container_width=True):
+        st.switch_page(PROJECT_MANAGER_PAGE)
+    st.caption("Project Manager also appears in the top website navigation. Both use your existing admin password.")
     try:
         store = storage()
         records = store.list_stories()
@@ -657,10 +682,11 @@ STORIES_PAGE = st.Page(stories, title="Stories", icon="📖", url_path="stories"
 THOUGHTS_PAGE = st.Page(thoughts, title="Ideas & Journal", icon="💡", url_path="ideas")
 CONTACT_PAGE = st.Page(contact, title="Contact", icon="✉️", url_path="contact")
 STUDIO_PAGE = st.Page(studio, title="Writer's Studio", icon="🔐", url_path="studio")
+PROJECT_MANAGER_PAGE = st.Page(project_manager, title="Project Manager", icon="🧰", url_path="project-manager")
 
 st.markdown(f'<p class="eyebrow" style="margin:0 0 -5px">VK<span style="color:#29373f">.</span> / PERSONAL PORTFOLIO</p>', unsafe_allow_html=True)
 page = st.navigation([HOME_PAGE, ABOUT_PAGE, CAREER_PAGE, PROJECTS_PAGE, STORIES_PAGE,
-                      THOUGHTS_PAGE, CONTACT_PAGE, STUDIO_PAGE], position="top")
+                      THOUGHTS_PAGE, CONTACT_PAGE, STUDIO_PAGE, PROJECT_MANAGER_PAGE], position="top")
 page.run()
 st.markdown('<div class="foot"><span>© 2026 Vamshi Krishna. Ideas, insights and original writing.</span>'
             '<span>Made with curiosity · Built in Streamlit · All rights reserved.</span></div>', unsafe_allow_html=True)
