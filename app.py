@@ -9,10 +9,12 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from html import escape
 import hmac
+import base64
 import json
 import os
 import re
 import uuid
+from urllib.parse import quote
 
 import streamlit as st
 
@@ -85,6 +87,20 @@ a:hover{color:#8A4332;}
 .reader-heading{font-family:'Playfair Display',serif;font-size:clamp(2.8rem,5.5vw,4.7rem);line-height:1.08;letter-spacing:-.05em;margin:15px 0;}
 .reader-summary{font-size:1.14rem;color:#667178;line-height:1.85;max-width:740px;}
 .reader-body{max-width:800px;}
+.story-manuscript{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9;color:#27343A;font-family:'DM Sans',sans-serif;font-size:1.04rem;tab-size:4;}
+.story-tile-link{display:block;text-decoration:none!important;color:inherit!important;background:#fff;border:1px solid #e1e2dc;border-radius:20px;overflow:hidden;margin:0 0 17px;box-shadow:0 7px 25px rgba(30,35,31,.035);transition:transform .18s ease,box-shadow .18s ease;}
+.story-tile-link:hover{transform:translateY(-4px);box-shadow:0 15px 35px rgba(30,35,31,.11);border-color:#C69C86;}
+.story-cover{height:320px;width:100%;object-fit:contain;display:block;background:#293a41;}
+.story-cover-fallback{height:320px;background:radial-gradient(circle at 84% 17%,#dca587 0%,transparent 32%),linear-gradient(130deg,#213640,#52615e);color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:22px;}
+.story-cover-fallback .cover-symbol{font-family:'Playfair Display',serif;font-size:6rem;line-height:1;opacity:.75;align-self:center;padding-top:10px;}
+.story-cover-fallback .cover-title{font-family:'Playfair Display',serif;font-size:1.7rem;line-height:1.24;max-width:95%;}
+.story-info{padding:22px 23px 24px;}
+.story-info .micro{font-size:.72rem;text-transform:uppercase;color:var(--coral);font-weight:800;letter-spacing:.12em;}
+.story-info h3{font-family:'Manrope',sans-serif;color:var(--ink);font-size:1.23rem;line-height:1.4;margin:10px 0 8px;font-weight:800;}
+.story-info p{font-size:.92rem;color:#5b6b71;line-height:1.6;margin:0 0 14px;}
+.story-read-cta{font-weight:800;font-size:.9rem;color:var(--coral);}
+.reader-cover-empty{border-radius:18px;min-height:230px;display:flex;align-items:center;justify-content:center;background:linear-gradient(120deg,#283944,#587068);margin:22px 0;color:#f0e9e1;font-family:'Playfair Display',serif;font-size:clamp(2.5rem,5vw,4.6rem);}
+.story-tile-link:focus-visible{outline:3px solid var(--coral);outline-offset:3px;}
 .foot{border-top:1px solid #dddcd5;padding:32px 0 5px;margin-top:72px;font-size:.82rem;color:#798085;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;}
 .spacer{height:25px}
 @media(max-width:760px){.hero{padding-top:26px}.hero-art{min-height:265px}.block-container{padding-left:1.1rem;padding-right:1.1rem}.cardx{padding:21px;min-height:auto}.hero h1{font-size:3.5rem}}
@@ -142,9 +158,14 @@ def is_reflection(story: dict) -> bool:
     return story.get("category") in ("Thoughts & Ideas", "Personal Essay", "Article")
 
 
+def render_story_body(body: str) -> str:
+    """Show the author's original text, including literal spaces and line breaks."""
+    return f'<div class="story-manuscript" dir="auto">{safe(body)}</div>'
+
+
 def view_story(story: dict) -> None:
-    st.markdown('<div class="kicker">THE WRITING ROOM / SELECTED WORK</div>', unsafe_allow_html=True)
-    if st.button("← All stories", key="back_to_library"):
+    st.markdown('<div class="kicker">THE WRITING ROOM / FULL STORY</div>', unsafe_allow_html=True)
+    if st.button("← Back to all stories", key="back_to_library"):
         st.session_state.pop("reader_id", None)
         if "read" in st.query_params:
             del st.query_params["read"]
@@ -153,32 +174,53 @@ def view_story(story: dict) -> None:
     st.markdown(f'<div class="reader-heading">{safe(story.get("title", "Untitled"))}</div>', unsafe_allow_html=True)
     if story.get("summary"):
         st.markdown(f'<div class="reader-summary">{safe(story["summary"])}</div>', unsafe_allow_html=True)
-    st.write("By **Vamshi Krishna**")
-    st.caption("Share this piece by copying the address of this page from your browser.")
+    st.write("Written by **Vamshi Krishna**")
     photo = cover_bytes(story)
     if photo:
-        st.image(photo, use_container_width=True)
+        col_left, col_poster, col_right = st.columns([1.05, 1, 1.05])
+        with col_poster:
+            st.image(photo, use_container_width=True)
+    else:
+        st.markdown('<div class="reader-cover-empty">✦ &nbsp; Original Writing &nbsp; ✦</div>', unsafe_allow_html=True)
     st.divider()
-    one, two, three = st.columns([1, 5, 1])
-    with two:
-        st.markdown("<div class='reader-body'></div>", unsafe_allow_html=True)
-        st.markdown(story.get("body", ""))  # Keep unsafe_allow_html=False for uploaded text.
+    left, center, right = st.columns([1, 6, 1])
+    with center:
+        body = story.get("body", "")
+        if body and body.strip():
+            st.markdown(render_story_body(body), unsafe_allow_html=True)
+        else:
+            st.info("This story doesn't have any text yet.")
         st.divider()
-        st.caption("Original writing by Vamshi Krishna. Please ask permission before reproducing.")
-        st.download_button("Download story as text", story.get("body", ""),
+        st.caption("Original writing by Vamshi Krishna. All rights reserved.")
+        st.download_button("Download story as text", body,
                            file_name=f"{re.sub(r'[^a-z0-9]+', '-', story.get('title', 'story').lower()).strip('-') or 'story'}.txt",
                            mime="text/plain")
+    st.caption("To share this story, copy the full address from your browser, including ?read=.")
 
 
 def story_card(story: dict, idx: int, prefix: str = "stories") -> None:
+    """Clicking the poster, title or CTA opens the full story."""
+    story_id = str(story.get("id", ""))
+    if not re.fullmatch(r"[A-Za-z0-9_-]{3,90}", story_id):
+        return
+    href = f"/stories?read={quote(story_id, safe='')}"
+    title = safe(story.get("title", "Untitled"))
+    category = safe(story.get("category", "Story"))
+    published_date = safe(str(story.get("published_at", ""))[:10])
+    excerpt = safe(str(story.get("summary", ""))[:210])
     photo = cover_bytes(story)
     if photo:
-        st.image(photo, use_container_width=True)
-    card(f"{story.get('category','Story')} · {story.get('published_at','')[:10]}",
-         story.get("title", "Untitled"), story.get("summary", ""), large=False)
-    if st.button("Read the full piece ↗", key=f"{prefix}_read_{story.get('id',idx)}", use_container_width=True):
-        st.session_state["reader_id"] = story.get("id")
-        st.switch_page(STORIES_PAGE)
+        cover_html = f'<img class="story-cover" src="data:image/jpeg;base64,{base64.b64encode(photo).decode("ascii")}" alt="Cover artwork for {title}">'
+    else:
+        cover_html = f'<div class="story-cover-fallback"><span>VAMSHI KRISHNA / STORIES</span><div class="cover-symbol">✦</div><div class="cover-title">{title}</div></div>'
+    st.markdown(
+        f'<a class="story-tile-link" href="{href}" target="_self" aria-label="Read full story: {title}">'
+        f'{cover_html}'
+        f'<div class="story-info"><div class="micro">{category} · {published_date}</div>'
+        f'<h3>{title}</h3><p>{excerpt}</p><span class="story-read-cta">Read full story →</span></div>'
+        f'</a>',
+        unsafe_allow_html=True,
+    )
 
 
 def home() -> None:
@@ -302,11 +344,11 @@ def stories() -> None:
         view_story(selected)
         return
     heading("THE WRITING ROOM", "Stories, scripts & essays", "A home for original writing. Browse published work below; the concepts further down are ideas in development, not finished stories.")
-    library = [s for s in stories_all if not is_reflection(s)]
+    library = stories_all
     if library:
         a, b = st.columns([2, 1])
         with a: search = st.text_input("Search the library", placeholder="A title, a feeling, a theme...")
-        with b: category = st.selectbox("Category", ["All types"] + [c for c in STORY_CATEGORIES if c not in ("Thoughts & Ideas", "Personal Essay", "Article")])
+        with b: category = st.selectbox("Category", ["All types"] + STORY_CATEGORIES)
         library = [s for s in library if (category == "All types" or s.get("category") == category)
                    and search.lower() in (s.get("title", "")+" "+s.get("summary", "")+" "+s.get("body", "")[:1500]).lower()]
         if library:
@@ -439,10 +481,10 @@ def studio() -> None:
                 title = title.strip()
                 if len(title) < 2:
                     raise UploadError("Please enter a title of at least two characters.")
-                final_body = body.strip()
-                if manuscript is not None and (use_file or not final_body):
+                final_body = body
+                if manuscript is not None and (use_file or not final_body.strip()):
                     final_body = extract_story(manuscript.name, manuscript.getvalue())
-                if not final_body:
+                if not final_body.strip():
                     raise UploadError("Please write your content or upload a readable manuscript.")
                 if len(final_body) > MAX_TEXT_CHARS:
                     raise UploadError("Writing is too long (maximum 450,000 characters).")
