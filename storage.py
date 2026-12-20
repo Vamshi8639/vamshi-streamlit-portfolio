@@ -143,10 +143,23 @@ class GitHubStore:
                 continue
             try:
                 encoded = data.get("content", "").replace("\n", "")
-                record = json.loads(base64.b64decode(encoded).decode("utf-8"))
+                # GitHub omits inline content when stored JSON files exceed 1 MB.
+                if data.get("encoding") == "base64" and encoded:
+                    raw = base64.b64decode(encoded, validate=True)
+                elif data.get("sha"):
+                    blob_url = f"{self.api}/repos/{self.repository}/git/blobs/{data['sha']}"
+                    blob = self._request("GET", blob_url).json()
+                    if blob.get("encoding") != "base64":
+                        raise StorageError("GitHub returned an unreadable manuscript format.")
+                    raw = base64.b64decode(blob.get("content", ""), validate=True)
+                else:
+                    raise StorageError("Saved story has no readable content.")
+                if len(raw) > 16 * 1024 * 1024:
+                    raise StorageError("Saved story is too large to display.")
+                record = json.loads(raw.decode("utf-8"))
                 if isinstance(record, dict) and record.get("id") == story_id:
                     result.append(record)
-            except (ValueError, UnicodeError):
+            except (ValueError, UnicodeError, base64.binascii.Error, StorageError):
                 continue
         return sorted(result, key=lambda item: item.get("updated_at", ""), reverse=True)
 
