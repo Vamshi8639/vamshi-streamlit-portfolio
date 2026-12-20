@@ -11,41 +11,7 @@ LINKEDIN = "https://www.linkedin.com/in/sunkari-vamshi-krishna-7ba8342a3"
 GITHUB = "https://github.com/Vamshi8639"
 LOCATION = "Andhra Pradesh, India"
 
-PROJECTS = [
-    {
-        "number": "01", "tag": "BUSINESS INTELLIGENCE", "title": "Retail Sales Performance Dashboard",
-        "description": "Turning everyday transaction records into a clearer view of revenue, profitability and performance.",
-        "stack": ["Excel", "SQL", "Power BI"],
-        "problem": "Sales data is useful only when a team can understand what's happening across categories and regions.",
-        "process": "Cleaned data, reviewed missing and duplicate records, analyzed sales and profit by category and region, and built an interactive KPI dashboard.",
-        "outcome": "Summarized business-focused patterns and recommendations as an academic/practice exercise; no commercial impact claimed.",
-    },
-    {
-        "number": "02", "tag": "CUSTOMER ANALYTICS", "title": "Customer Churn & Retention Insights",
-        "description": "Looking beyond a churn rate to identify patterns in customer behavior and service usage.",
-        "stack": ["Excel", "SQL", "Power BI"],
-        "problem": "Customer attrition can be difficult to understand without exploring tenure, service usage and customer segments.",
-        "process": "Reviewed customer data quality, analyzed patterns across segments, and used KPI-driven Power BI views to compare churn behavior.",
-        "outcome": "Developed concise observations and retention-oriented recommendations based on the practice dataset.",
-    },
-    {
-        "number": "03", "tag": "ACADEMIC REPORTING", "title": "Student Performance Dashboard",
-        "description": "Making grades, attendance and subject patterns easier to understand at a glance.",
-        "stack": ["Excel", "SQL", "Power BI"],
-        "problem": "Student records are more meaningful when performance, attendance and subjects can be analyzed together.",
-        "process": "Organized academic records, calculated relevant indicators and created an interactive academic reporting dashboard.",
-        "outcome": "Communicated performance trends and learning gaps in an accessible reporting format.",
-    },
-    {
-        "number": "04", "tag": "ACADEMIC RESEARCH", "title": "Satellite Land-Cover Change Detection",
-        "description": "Exploring deep-learning approaches to interpreting environmental change from satellite imagery.",
-        "stack": ["Research", "Remote Sensing", "CNN + Vision Transformer"],
-        "problem": "Land-cover changes are hard to monitor consistently across large areas and imagery sets.",
-        "process": "Developed a research manuscript exploring a hybrid CNN–Vision Transformer framework for satellite-based land-cover classification and change detection.",
-        "outcome": "Academic research/manuscript exploration. This is not presented as a published paper or deployed system.",
-    },
-]
-
+PROJECTS = []  # Projects are managed through the private Project Manager.
 EXPERIENCE = [
     {
         "date": "May — Jul 2026", "role": "Business Intelligence Analyst Intern", "org": "Blackbucks",
