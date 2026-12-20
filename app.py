@@ -23,6 +23,8 @@ from profile import (
     EXPERIENCE, CERTIFICATIONS, CONCEPTS, IDEAS, STORY_CATEGORIES,
 )
 from storage import StorageError, make_store
+from project_store import ProjectStore
+from project_admin import manage_projects
 from uploads import extract_story, make_cover_data, cover_bytes, UploadError, MAX_TEXT_CHARS
 
 st.set_page_config(
@@ -153,6 +155,24 @@ def all_stories() -> list[dict]:
 def public_stories() -> list[dict]:
     return [s for s in all_stories() if str(s.get("status", "")).strip().lower() == "published"]
 
+@st.cache_data(ttl=60, show_spinner=False)
+def all_projects() -> list[dict]:
+    try:
+        return ProjectStore(st.secrets).list_projects()
+    except StorageError as exc:
+        st.error(f"Project storage couldn't load: {exc}")
+        return []
+
+
+def public_projects() -> list[dict]:
+    return [p for p in all_projects() if str(p.get("status", "")).strip().lower() == "published"]
+
+
+def project_link(value: str) -> str:
+    v = str(value or "").strip()
+    return v if v.startswith(("https://", "http://")) and not any(c.isspace() for c in v) and len(v) <= 2048 else ""
+
+
 
 def is_reflection(story: dict) -> bool:
     return story.get("category") in ("Thoughts & Ideas", "Personal Essay", "Article")
@@ -252,11 +272,18 @@ def home() -> None:
         card("THE EXPLORER", "Stay curious", "Learning through people, conversations, new places and the unexpected questions that follow.")
     st.markdown('<div class="spacer"></div>', unsafe_allow_html=True)
     heading("02 / FEATURED WORK", "Projects worth exploring")
-    one, two = st.columns(2)
-    for i, project in enumerate(PROJECTS[:2]):
-        with (one if i % 2 == 0 else two):
-            card(project["tag"], project["title"], project["description"], large=True)
-    if st.button("View all four projects →", key="all_projects"):
+    featured = public_projects()[:2]
+    if featured:
+        cols = st.columns(2)
+        for i, project in enumerate(featured):
+            with cols[i]:
+                photo = cover_bytes(project)
+                if photo:
+                    st.image(photo, use_container_width=True)
+                card(project.get("tag", "PROJECT"), project.get("title", "Untitled project"), project.get("description", ""), large=True)
+    else:
+        st.info("My published projects will appear here.")
+    if st.button("View all projects →", key="all_projects"):
         st.switch_page(PROJECTS_PAGE)
     heading("03 / THE WRITING ROOM", "A place for original words")
     latest = public_stories()[:2]
@@ -312,25 +339,34 @@ def career() -> None:
 
 
 def projects() -> None:
-    heading("WORK / SELECTED PROJECTS", "My project portfolio", "Projects from academic, practice and research work. Each one represents a problem I explored, not an invented business outcome.")
-    for i, project in enumerate(PROJECTS):
+    heading("WORK / SELECTED PROJECTS", "My project portfolio", "My published academic, personal and professional projects.")
+    items = public_projects()
+    if not items:
+        st.markdown('<div class="banner"><strong>Projects coming soon.</strong><p>New projects will appear here after I publish them.</p></div>', unsafe_allow_html=True)
+        return
+    for i, p in enumerate(items):
+        if i:
+            st.divider()
         st.markdown('<div class="spacer"></div>', unsafe_allow_html=True)
-        left, right = st.columns([.8, 1.2], gap="large")
+        left, right = st.columns([.85, 1.15], gap="large")
         with left:
-            st.markdown(f'<div class="eyebrow">PROJECT {safe(project["number"])} / {safe(project["tag"])}</div>', unsafe_allow_html=True)
-            st.markdown(f'<div class="section-title" style="font-size:2.25rem">{safe(project["title"])}</div>', unsafe_allow_html=True)
-            st.write(project["description"])
-            pill_row(project["stack"])
+            photo = cover_bytes(p)
+            if photo:
+                st.image(photo, use_container_width=True)
+            st.markdown(f'<div class="eyebrow">PROJECT {i+1:02d} / {safe(p.get("tag", "PROJECT"))}</div>', unsafe_allow_html=True)
+            st.markdown(f'<div class="section-title" style="font-size:2.25rem">{safe(p.get("title", "Untitled project"))}</div>', unsafe_allow_html=True)
+            st.write(p.get("description", ""))
+            pill_row([word for word in p.get("stack", []) if isinstance(word, str)])
+            if project_link(p.get("repository_url", "")):
+                st.link_button("View GitHub project ↗", project_link(p["repository_url"]))
+            if project_link(p.get("demo_url", "")):
+                st.link_button("Open demo ↗", project_link(p["demo_url"]))
         with right:
             with st.container(border=True):
-                st.markdown("**The question**")
-                st.write(project["problem"])
-                st.markdown("**My approach**")
-                st.write(project["process"])
-                st.markdown("**What came out of it**")
-                st.write(project["outcome"])
-        if i < len(PROJECTS)-1: st.divider()
-    st.caption("Tip: you can add real screenshots, GitHub links and project files as you complete and verify them; none are fabricated here.")
+                for label, field in (("The problem", "problem"), ("My approach", "process"), ("Results & learning", "outcome")):
+                    if p.get(field):
+                        st.markdown(f"**{label}**")
+                        st.write(p[field])
 
 
 def stories() -> None:
@@ -441,7 +477,7 @@ def studio() -> None:
         st.markdown('<div class="banner"><strong>Cloud storage connected.</strong><p>Your stories are saved to your configured private GitHub repository. Only items marked Published appear on the public website.</p></div>', unsafe_allow_html=True)
     st.caption(f"{len(records)} saved entries · {sum(s.get('status') == 'Published' for s in records)} published · {sum(s.get('status') != 'Published' for s in records)} drafts")
 
-    editor_tab, bulk_tab, manage_tab, backup_tab = st.tabs(["✍️ Write or upload", "📚 Bulk upload", "🗂️ Manage & delete", "💾 Backup & restore"])
+    editor_tab, bulk_tab, manage_tab, backup_tab, projects_tab = st.tabs(["✍️ Write or upload", "📚 Bulk upload", "🗂️ Manage & delete", "💾 Backup & restore", "🧰 Manage Projects"])
     with editor_tab:
         st.markdown("### Add a new piece or edit an existing one")
         options = ["__new__"] + [s["id"] for s in records]
@@ -608,6 +644,9 @@ def studio() -> None:
                 st.success(f"Restored {saved_count} entries. Refresh the page to see them.")
             except (ValueError, UnicodeError, StorageError, UploadError) as exc:
                 st.error(str(exc))
+
+    with projects_tab:
+        manage_projects(all_projects.clear)
 
 
 HOME_PAGE = st.Page(home, title="Home", icon="🏠", url_path="home", default=True)
