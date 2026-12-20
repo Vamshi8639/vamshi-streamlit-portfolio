@@ -342,7 +342,7 @@ def stories() -> None:
             st.query_params["read"] = selected["id"]
         view_story(selected)
         return
-    heading("THE WRITING ROOM", "Stories, scripts & essays", "A home for original writing. Browse published work below; the concepts further down are ideas in development, not finished stories.")
+    heading("THE WRITING ROOM", "Stories, scripts & essays", "Explore my published stories, complete with original posters and full manuscripts.")
     library = stories_all
     if library:
         a, b = st.columns([2, 1])
@@ -365,15 +365,6 @@ def stories() -> None:
                 st.info("Cloud storage is configured. In Writer’s Studio → Manage & delete, confirm your story exists and is set to Published. Then refresh Stories.")
         except StorageError as exc:
             st.error(f"Story storage configuration needs attention: {exc}")
-    st.markdown('<div class="spacer"></div>', unsafe_allow_html=True)
-    heading("THE IDEA NOTEBOOK", "Story concepts in development")
-    for start in range(0, len(CONCEPTS), 2):
-        cols = st.columns(2)
-        for j, concept in enumerate(CONCEPTS[start:start+2]):
-            with cols[j]:
-                card(concept["eyebrow"], concept["title"], concept["summary"])
-                st.caption(concept["status"])
-
 
 def thoughts() -> None:
     heading("PERSONAL JOURNAL / NOTES TO SELF", "Thoughts & ideas", "Not every idea needs to be a finished story. This is my evolving notebook of questions, reflections and observations.")
