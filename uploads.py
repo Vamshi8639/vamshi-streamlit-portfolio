@@ -45,8 +45,7 @@ def extract_story(filename: str, raw: bytes) -> str:
         if isinstance(exc, UploadError):
             raise
         raise UploadError("Could not read this document. Try exporting it as a text-based PDF, DOCX or TXT.") from exc
-    text = text.strip()
-    if not text:
+    if not text.strip():
         raise UploadError("No readable text was found. Scanned/image-only PDFs require typed text or OCR.")
     if len(text) > MAX_TEXT_CHARS:
         raise UploadError("Manuscript is too long (maximum 450,000 characters).")
